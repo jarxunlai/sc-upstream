@@ -1,0 +1,32 @@
+[runtime]
+workdir = "."
+log_level = "INFO"
+dry_run = false
+
+[download]
+metadata = "metadata/runs.tsv"
+out_dir = "sra"
+jobs = 4
+retries = 3
+max_size = "100G"
+proxy = ""
+
+[convert]
+sra_dir = "sra"
+fastq_dir = "fastq"
+threads = 8
+include_technical = true
+
+[starsolo]
+manifest = "metadata/starsolo_manifest.tsv"
+fastq_dir = "fastq"
+out_dir = "results/starsolo"
+threads = 16
+jobs = 2
+solo_features = ["Gene", "Velocyto"]
+out_sam_type = "None"
+
+[references]
+genome_dir = "/path/to/STAR/index"
+whitelist_v2 = "/path/to/737K-august-2016.txt"
+whitelist_v3 = "/path/to/3M-february-2018.txt"
