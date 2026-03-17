@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 from pathlib import Path
 import shutil
 import subprocess
@@ -55,6 +56,24 @@ exec "$PYTHON_BIN" -m scu "$@"
     path.chmod(0o755)
 
 
+def _copy_distribution(dist_name: str, target_site_packages: Path) -> None:
+    distribution = importlib.metadata.distribution(dist_name)
+    top_level = distribution.read_text("top_level.txt") or ""
+    for item in [line.strip() for line in top_level.splitlines() if line.strip()]:
+        source = Path(distribution.locate_file(item))
+        destination = target_site_packages / source.name
+        if destination.exists():
+            continue
+        if source.is_dir():
+            shutil.copytree(source, destination)
+        elif source.is_file():
+            shutil.copy2(source, destination)
+    dist_info = Path(distribution._path)  # type: ignore[attr-defined]
+    destination = target_site_packages / dist_info.name
+    if not destination.exists():
+        shutil.copytree(dist_info, destination)
+
+
 def build_release(output_dir: Path) -> Path:
     _package_name, version = _load_project_metadata()
     release_name = f"scu-{version}-linux-x86_64"
@@ -83,7 +102,19 @@ def build_release(output_dir: Path) -> Path:
         venv.EnvBuilder(with_pip=True, clear=True).create(venv_dir)
 
         python_bin = venv_dir / "bin" / "python"
-        _run([str(python_bin), "-m", "pip", "install", str(wheel_path)])
+        _run([str(python_bin), "-m", "pip", "install", "--no-deps", str(wheel_path)])
+        target_site_packages = next((venv_dir / "lib").glob("python*/site-packages"))
+        for dependency in [
+            "typer",
+            "click",
+            "shellingham",
+            "rich",
+            "markdown-it-py",
+            "mdurl",
+            "pygments",
+            "typing_extensions",
+        ]:
+            _copy_distribution(dependency, target_site_packages)
 
         _write_wrapper(bin_dir / "scu")
         shutil.copy2(REPO_ROOT / "README.md", release_root / "README.md")

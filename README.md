@@ -1,6 +1,6 @@
 # sc-upstream
 
-`sc-upstream` 是一个面向单细胞上游处理的命令行工具，目标是把分散的下载、转换和 `STARsolo` 脚本整理为一套可迁移、可配置、可复用的 CLI。
+`sc-upstream` 是一个面向单细胞上游处理的命令行工具，目标是把分散的下载、转换和定量脚本整理为一套可迁移、可配置、可复用的 CLI。
 
 当前 v1 覆盖：
 
@@ -9,6 +9,8 @@
 - `prefetch` 下载 SRA，支持并发、重试、失败汇总
 - `fasterq-dump` 将 `.sra` 转换为 FASTQ
 - 10x `v2/v3` 数据的 `STARsolo` 处理
+- 10x GEX 数据的 `cellranger count` 处理
+- 10x GEX 数据的 `kb count` 处理
 
 ## 1. 功能概览
 
@@ -20,6 +22,8 @@ pixi run scu metadata normalize --help
 pixi run scu download sra --help
 pixi run scu convert fasterq --help
 pixi run scu run starsolo --help
+pixi run scu run cellranger --help
+pixi run scu run kb --help
 ```
 
 工作目录默认包含这些运行目录：
@@ -40,6 +44,8 @@ pixi run scu run starsolo --help
 - `prefetch`
 - `fasterq-dump`
 - `STAR`
+- `cellranger`
+- `kb`：默认固定使用 `/home/data/ljx/.local/share/mamba/envs/kb/bin/kb`
 
 可选但常见的辅助工具：
 
@@ -252,6 +258,24 @@ jobs = 2
 solo_features = ["Gene", "Velocyto"]
 out_sam_type = "None"
 
+[cellranger]
+manifest = "metadata/starsolo_manifest.tsv"
+out_dir = "results/cellranger"
+jobs = 1
+localcores = 16
+localmem = 64
+create_bam = true
+
+[kb]
+manifest = "metadata/starsolo_manifest.tsv"
+index = "/path/to/kb/index.idx"
+t2g = "/path/to/kb/t2g.txt"
+binary = "/home/data/ljx/.local/share/mamba/envs/kb/bin/kb"
+out_dir = "results/kb"
+threads = 16
+jobs = 1
+memory = "48G"
+
 [references]
 genome_dir = "/data/reference/star/GRCh38-2020-A"
 whitelist_v2 = "/data/reference/whitelist/737K-august-2016.txt"
@@ -265,6 +289,8 @@ pixi run scu download sra --config examples/config.example.toml
 pixi run scu convert fasterq --config examples/config.example.toml
 pixi run scu run prepare-starsolo-manifest --config examples/config.example.toml
 pixi run scu run starsolo --config examples/config.example.toml
+pixi run scu run cellranger --config examples/config.example.toml --transcriptome /path/to/transcriptome
+pixi run scu run kb --config examples/config.example.toml
 ```
 
 如果你想用配置文件，但临时覆盖一个参数：
@@ -421,6 +447,8 @@ manifest 关键字段：
 - `chemistry`
 - `status`
 - `notes`
+- `cellranger_sample`
+- `kb_technology`
 
 ### 5.6 `run starsolo`
 
@@ -463,6 +491,50 @@ pixi run scu run starsolo \
 - legacy 模式仍支持按固定文件名规则从 `--fastq-dir` 扫描，但仅作为兼容入口
 - 任一 experiment 失败，命令返回非零
 - `soloFeatures` 现在按 token 传递；CLI 用重复的 `--solo-feature`，TOML 用数组
+
+### 5.7 `run cellranger`
+
+用途：对共享 quant manifest 执行 `cellranger count`，首版只支持 10x GEX。
+
+示例：
+
+```bash
+scu run cellranger \
+  --manifest metadata/starsolo_manifest.tsv \
+  --transcriptome /data/reference/cellranger/GRCh38 \
+  --out-dir results/cellranger \
+  --localcores 16 \
+  --localmem 64
+```
+
+行为说明：
+
+- 每个 manifest 行对应一个 experiment
+- 执行前会建立 staging 目录，并把 FASTQ 软链接重命名为 cellranger 可识别的命名规则
+- 默认不强制传 `--chemistry`，优先使用 cellranger 自动检测
+- 若 `outs/metrics_summary.csv` 已存在，则该 experiment 会跳过
+
+### 5.8 `run kb`
+
+用途：对共享 quant manifest 执行 `kb count`，首版只支持 10x GEX。
+
+示例：
+
+```bash
+scu run kb \
+  --manifest metadata/starsolo_manifest.tsv \
+  --index /data/reference/kb/index.idx \
+  --t2g /data/reference/kb/t2g.txt \
+  --out-dir results/kb \
+  --threads 16
+```
+
+行为说明：
+
+- 默认调用 `/home/data/ljx/.local/share/mamba/envs/kb/bin/kb`
+- manifest 中的 `v2/v3` 默认映射到 `10xv2/10xv3`
+- 可通过 `--technology` 或 manifest 的 `kb_technology` 显式覆盖
+- 若 `counts_unfiltered/` 或 `counts_filtered/` 已存在，则该 experiment 会跳过
 
 ## 6. Example
 

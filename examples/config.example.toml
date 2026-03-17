@@ -26,6 +26,24 @@ jobs = 2
 solo_features = ["Gene", "Velocyto"]
 out_sam_type = "None"
 
+[cellranger]
+manifest = "metadata/starsolo_manifest.tsv"
+out_dir = "results/cellranger"
+jobs = 1
+localcores = 16
+localmem = 64
+create_bam = true
+
+[kb]
+manifest = "metadata/starsolo_manifest.tsv"
+index = "/path/to/kb/index.idx"
+t2g = "/path/to/kb/t2g.txt"
+binary = "/home/data/ljx/.local/share/mamba/envs/kb/bin/kb"
+out_dir = "results/kb"
+threads = 16
+jobs = 1
+memory = "48G"
+
 [references]
 genome_dir = "/path/to/STAR/index"
 whitelist_v2 = "/path/to/737K-august-2016.txt"
