@@ -70,8 +70,12 @@ Thumbs.db
 
 # Environment files
 .env
+.env.*
 .env.local
 .env.*.local
+*.pem
+*.key
+secrets.*
 
 # Runtime outputs
 /metadata/
@@ -82,3 +86,9 @@ Thumbs.db
 /reports/
 *fastq
 fasterq.tmp.*/
+
+# Local publishing artifacts
+/dos/jobs/
+/dos/plans/
+/tmp/
+/staging/

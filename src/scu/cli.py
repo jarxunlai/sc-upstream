@@ -29,7 +29,21 @@ app.add_typer(download_app, name="download")
 app.add_typer(convert_app, name="convert")
 app.add_typer(run_app, name="run")
 
-KB_BINARY = Path("/home/data/ljx/.local/share/mamba/envs/kb/bin/kb")
+def _default_kb_binary() -> Path | None:
+    resolved = find_tool("kb")
+    return Path(resolved) if resolved else None
+
+
+def _resolve_kb_binary(kb_config: dict, kb_binary: Path | None, workdir: Path, dry_run: bool) -> Path:
+    resolved_binary = resolve_path(kb_binary, workdir) if kb_binary is not None else resolve_path(kb_config.get("binary"), workdir)
+    if resolved_binary is not None:
+        return resolved_binary
+    detected = _default_kb_binary()
+    if detected is not None:
+        return detected
+    if dry_run:
+        return Path("kb")
+    raise SCUError("缺少必需工具: kb")
 
 
 @app.command("doctor")
@@ -52,10 +66,11 @@ def doctor_command() -> None:
             typer.echo(f"[ok] {name}: {resolved}")
         else:
             typer.echo(f"[optional-missing] {name}")
-    if KB_BINARY.exists():
-        typer.echo(f"[ok] kb: {KB_BINARY}")
+    kb_binary = _default_kb_binary()
+    if kb_binary is not None:
+        typer.echo(f"[ok] kb: {kb_binary}")
     else:
-        typer.echo(f"[missing] kb: {KB_BINARY}")
+        typer.echo("[missing] kb")
         missing_required.append("kb")
 
     typer.echo(f"PATH={os.environ.get('PATH', '')}")
@@ -362,9 +377,7 @@ def run_kb_command(
     resolved_jobs = int(get_setting(loaded, "kb", "jobs", jobs, 1))
     resolved_memory = str(get_setting(loaded, "kb", "memory", memory, "48G"))
     resolved_technology = get_setting(loaded, "kb", "technology", technology, None)
-    resolved_binary = resolve_path(kb_binary, resolved_workdir) if kb_binary is not None else resolve_path(kb_config.get("binary"), resolved_workdir)
-    if resolved_binary is None:
-        resolved_binary = KB_BINARY
+    resolved_binary = _resolve_kb_binary(kb_config, kb_binary, resolved_workdir, resolved_dry_run)
     results = run_kb(
         manifest_path=resolved_manifest,
         manifest_base_dir=resolved_workdir,

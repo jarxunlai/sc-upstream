@@ -45,7 +45,7 @@ pixi run scu run kb --help
 - `fasterq-dump`
 - `STAR`
 - `cellranger`
-- `kb`：默认固定使用 `/home/data/ljx/.local/share/mamba/envs/kb/bin/kb`
+- `kb`
 
 可选但常见的辅助工具：
 
@@ -115,8 +115,8 @@ scu --help
 如果你不在项目目录下，也可以显式指定 manifest 路径：
 
 ```bash
-pixi run -m /home/data/ljx/bash_hub/sc-upstream scu --help
-pixi shell -m /home/data/ljx/bash_hub/sc-upstream
+pixi run -m /path/to/sc-upstream scu --help
+pixi shell -m /path/to/sc-upstream
 ```
 
 当前项目已经作为 editable package 安装进 pixi 环境，因此进入 `pixi shell` 后可以直接运行 `scu`，不需要手动设置 `PYTHONPATH`。
@@ -225,7 +225,7 @@ scu run starsolo --fastq-dir fastq --chemistry v2 --genome-dir /ref/mm10 --white
 - 若 `runtime.workdir` 自身是相对路径，则按配置文件所在目录解析
 - CLI 显式传入的相对路径也会按最终 `workdir` 解析
 
-示例配置文件见 [examples/config.example.toml](/home/data/ljx/bash_hub/sc-upstream/examples/config.example.toml)。
+示例配置文件见 [examples/config.example.toml](examples/config.example.toml)。
 
 一个更接近实际部署的例子：
 
@@ -241,7 +241,7 @@ out_dir = "sra"
 jobs = 4
 retries = 3
 max_size = "100G"
-proxy = "http://10.10.10.215:7897"
+proxy = "http://127.0.0.1:7897"
 
 [convert]
 sra_dir = "sra"
@@ -270,7 +270,6 @@ create_bam = true
 manifest = "metadata/starsolo_manifest.tsv"
 index = "/path/to/kb/index.idx"
 t2g = "/path/to/kb/t2g.txt"
-binary = "/home/data/ljx/.local/share/mamba/envs/kb/bin/kb"
 out_dir = "results/kb"
 threads = 16
 jobs = 1
@@ -531,9 +530,10 @@ scu run kb \
 
 行为说明：
 
-- 默认调用 `/home/data/ljx/.local/share/mamba/envs/kb/bin/kb`
+- 默认从 `PATH` 查找 `kb`
 - manifest 中的 `v2/v3` 默认映射到 `10xv2/10xv3`
 - 可通过 `--technology` 或 manifest 的 `kb_technology` 显式覆盖
+- 可通过 `--kb-binary` 或配置文件中的 `[kb].binary` 显式指定二进制路径
 - 若 `counts_unfiltered/` 或 `counts_filtered/` 已存在，则该 experiment 会跳过
 
 ## 6. Example

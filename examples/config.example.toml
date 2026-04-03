@@ -38,7 +38,6 @@ create_bam = true
 manifest = "metadata/starsolo_manifest.tsv"
 index = "/path/to/kb/index.idx"
 t2g = "/path/to/kb/t2g.txt"
-binary = "/home/data/ljx/.local/share/mamba/envs/kb/bin/kb"
 out_dir = "results/kb"
 threads = 16
 jobs = 1
