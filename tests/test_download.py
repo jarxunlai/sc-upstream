@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from scu.download_ops import download_sra
+from scu.download_ops import _extract_error, download_sra
 
 
 class Completed:
@@ -73,3 +73,14 @@ def test_download_skips_existing_sra(tmp_path: Path, monkeypatch) -> None:
     assert results[0].skipped is True
     assert results[0].attempts == 0
     assert calls["count"] == 0
+
+
+def test_extract_error_ignores_prefetch_preference_line() -> None:
+    stderr = "\n".join(
+        [
+            "2026-03-19T07:51:30 prefetch.3.0.7: failed to resolve accession",
+            "2026-03-19T07:51:32 prefetch.3.0.7: Current preference is set to retrieve SRA Normalized Format files with full base quality scores.",
+        ]
+    )
+
+    assert _extract_error(stderr, "") == "2026-03-19T07:51:30 prefetch.3.0.7: failed to resolve accession"

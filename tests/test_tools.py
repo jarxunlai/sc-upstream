@@ -42,5 +42,11 @@ def test_run_command_streams_log_while_running(tmp_path: Path) -> None:
     thread.join(timeout=3)
     assert not thread.is_alive()
     final_content = log_path.read_text(encoding="utf-8")
+    assert "# command:" in final_content
+    assert "# pid:" in final_content
+    assert "[stdout] start" in final_content
+    assert "[stdout] end" in final_content
+    assert "[stderr] err" in final_content
+    assert "# returncode: 0" in final_content
     assert "end" in final_content
     assert "err" in final_content

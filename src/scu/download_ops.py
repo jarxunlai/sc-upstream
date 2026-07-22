@@ -25,6 +25,13 @@ def _extract_error(stderr: str, stdout: str) -> str:
     if not text:
         return "unknown error"
     lines = [line.strip() for line in text.splitlines() if line.strip()]
+    ignored_patterns = (
+        "Current preference is set to retrieve SRA Normalized Format files",
+        "Current preference is set to retrieve SRA Lite files",
+    )
+    meaningful = [line for line in lines if not any(pattern in line for pattern in ignored_patterns)]
+    if meaningful:
+        return meaningful[-1][:500]
     return lines[-1][:500]
 
 

@@ -5,6 +5,7 @@ import os
 import selectors
 import shutil
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import SCUError
@@ -25,6 +26,19 @@ def format_command(command: list[str]) -> str:
     return subprocess.list2cmdline(command)
 
 
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _write_chunk(log_handle, stream_name: str, chunk: str) -> None:
+    for line in chunk.splitlines(keepends=True):
+        if line.endswith("\n"):
+            log_handle.write(f"[{stream_name}] {line}")
+        else:
+            log_handle.write(f"[{stream_name}] {line}\n")
+    log_handle.flush()
+
+
 def run_command(
     command: list[str],
     log_path: Path | None = None,
@@ -35,7 +49,7 @@ def run_command(
     if dry_run:
         if log_path is not None:
             log_path.parent.mkdir(parents=True, exist_ok=True)
-            log_path.write_text(f"[dry-run] {format_command(command)}\n", encoding="utf-8")
+            log_path.write_text(f"# dry-run\n# command: {format_command(command)}\n# started_at: {_utc_now()}\n", encoding="utf-8")
         return subprocess.CompletedProcess(command, 0, "", "")
 
     process = subprocess.Popen(
@@ -57,7 +71,9 @@ def run_command(
     if log_path is not None:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_handle = log_path.open("w", encoding="utf-8")
-        log_handle.write(f"$ {format_command(command)}\n\n")
+        log_handle.write(f"# command: {format_command(command)}\n")
+        log_handle.write(f"# started_at: {_utc_now()}\n")
+        log_handle.write(f"# pid: {process.pid}\n\n")
         log_handle.flush()
 
     selector.register(process.stdout, selectors.EVENT_READ, "stdout")
@@ -75,8 +91,7 @@ def run_command(
                 else:
                     stderr_chunks.append(chunk)
                 if log_handle is not None:
-                    log_handle.write(chunk)
-                    log_handle.flush()
+                    _write_chunk(log_handle, key.data, chunk)
         returncode = process.wait()
     finally:
         selector.close()
@@ -85,6 +100,8 @@ def run_command(
         if process.stderr is not None:
             process.stderr.close()
         if log_handle is not None:
+            log_handle.write(f"\n# finished_at: {_utc_now()}\n")
+            log_handle.write(f"# returncode: {process.returncode if process.returncode is not None else returncode}\n")
             log_handle.close()
 
     return subprocess.CompletedProcess(command, returncode, "".join(stdout_chunks), "".join(stderr_chunks))
