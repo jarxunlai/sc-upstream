@@ -49,18 +49,41 @@ done
 
 HERE="$(cd -P "$(dirname "$SOURCE")" && pwd)"
 PYTHON_BIN="$HERE/../libexec/venv/bin/python"
-exec "$PYTHON_BIN" -m scu "$@"
+exec "$PYTHON_BIN" -c 'import sys; from scu.cli import main; sys.argv[0] = "scu"; raise SystemExit(main())' "$@"
 """,
         encoding="utf-8",
     )
     path.chmod(0o755)
 
 
+def _distribution_roots(distribution: importlib.metadata.Distribution) -> list[str]:
+    top_level = distribution.read_text("top_level.txt") or ""
+    roots = [line.strip() for line in top_level.splitlines() if line.strip()]
+    if roots:
+        return roots
+
+    record = distribution.read_text("RECORD") or ""
+    found: set[str] = set()
+    for line in record.splitlines():
+        path = line.split(",", 1)[0].strip()
+        if not path or path.startswith(".."):
+            continue
+        name = path.split("/", 1)[0]
+        if name.endswith(".dist-info") or name.endswith(".data"):
+            continue
+        found.add(name)
+    return sorted(found)
+
+
 def _copy_distribution(dist_name: str, target_site_packages: Path) -> None:
     distribution = importlib.metadata.distribution(dist_name)
-    top_level = distribution.read_text("top_level.txt") or ""
-    for item in [line.strip() for line in top_level.splitlines() if line.strip()]:
+    roots = _distribution_roots(distribution)
+    if not roots:
+        raise SystemExit(f"无法解析依赖安装根路径: {dist_name}")
+    for item in roots:
         source = Path(distribution.locate_file(item))
+        if not source.exists():
+            raise SystemExit(f"依赖文件不存在: {dist_name} -> {source}")
         destination = target_site_packages / source.name
         if destination.exists():
             continue
@@ -68,6 +91,8 @@ def _copy_distribution(dist_name: str, target_site_packages: Path) -> None:
             shutil.copytree(source, destination)
         elif source.is_file():
             shutil.copy2(source, destination)
+        else:
+            raise SystemExit(f"不支持的依赖路径类型: {source}")
     dist_info = Path(distribution._path)  # type: ignore[attr-defined]
     destination = target_site_packages / dist_info.name
     if not destination.exists():
