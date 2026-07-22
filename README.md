@@ -12,6 +12,30 @@
 - 10x GEX 数据的 `cellranger count` 处理
 - 10x GEX 数据的 `kb count` 处理
 
+## 配合 Agent Skills 使用
+
+本仓库自带 Agent Skill（位于 [`.agents/skills/sc-upstream/`](.agents/skills/sc-upstream/)），可让 Cursor / Claude Code 等代理按项目约定编写数据集脚本、TOML 配置，并审查 STARsolo manifest。
+
+安装到本机（全局）：
+
+```bash
+npx skills add jarxunlai/sc-upstream@sc-upstream -g -y
+```
+
+或仅安装到当前项目：
+
+```bash
+npx skills add jarxunlai/sc-upstream@sc-upstream -y
+```
+
+安装后，直接用自然语言描述任务即可，例如：
+
+- “用 scu 为这个 GSE 写上游 scripts 和 TOML，先不要跑重流程”
+- “把旧的 prefetch/fasterq/STARsolo shell 改成 scu”
+- “检查 `starsolo_manifest.tsv` 里的 read 角色是否正确”
+
+Skill 会优先准备可复现脚本与配置，默认不自动执行 `prefetch` / `fasterq-dump` / STARsolo 等重步骤，除非你明确要求运行。
+
 ## 1. 功能概览
 
 顶层命令为 `scu`，主要子命令如下：
